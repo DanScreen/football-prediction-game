@@ -26,6 +26,19 @@ initial build; later work is listed individually.
 - **Security headers** on every response: `X-Frame-Options: DENY`, `nosniff`, referrer
   policy, HSTS, permissions policy. No CSP yet.
 - **Cron secret compared in constant time** (`/api/cron/resolve`).
+- **Password reset ends verified sessions too.** A verified session re-checks its password
+  fingerprint at most every 5 minutes (`pwdCheckedAt`, `SESSION_RECHECK_MS` in
+  `auth.config.ts`), so a reset signs out every web session within 5 minutes, not only
+  unverified ones.
+- **Mobile refresh-token reuse detection.** Rotation claims the old token atomically
+  (`updateMany` where `revokedAt` is null, inside a transaction), so two concurrent refreshes
+  can't both mint a pair. Presenting a token revoked more than 60 seconds ago
+  (`REFRESH_REUSE_GRACE_MS`) revokes every refresh token for that user; a quick retry
+  inside the window just fails.
+- **Request result is throttled.** Five lookups per member per 10 minutes, and at most four
+  football-data.org passes a minute site-wide (its free tier allows 10 calls a minute);
+  past that the button reports the fixture's current state without calling the API.
+- **GitHub Actions pinned to commit SHAs**, and every workflow's token made read-only.
 
 ## 2026-11-23 — Host analytics
 

@@ -174,9 +174,23 @@ pennies per month if per-condition charging begins.
 > hand-edited migration, verify it against a throwaway Postgres first
 > ([development.md](development.md#migrations)) and flag it before pushing.
 
-Runner Node is **22** (matching the `Dockerfile`); the actions are pinned to their
-current majors (`checkout@v7`, `setup-node@v7`, `google-github-actions/auth@v3`,
-`setup-gcloud@v3`), which run on Node 24.
+Runner Node is **22** (matching the `Dockerfile`); the actions are pinned to the commit
+of their current major (`checkout` v7, `setup-node` v7, `upload-artifact` v7,
+`google-github-actions/auth` v3, `setup-gcloud` v3, which run on Node 24), with the tag
+in a comment, so a moved or hijacked tag can't change what runs with the deploy key.
+Bump them by resolving the new tag (`git ls-remote --tags https://github.com/<action>`)
+and replacing the SHA. Every workflow's `GITHUB_TOKEN` is read-only
+(`permissions: contents: read`).
+
+> **Hardening still to do (owner, in GCP).** Two things here are weaker than they
+> should be and need console or Terraform access, so they are not done in code:
+> `GCP_SA_KEY` is a long-lived JSON key, which Workload Identity Federation
+> (`google-github-actions/auth` with `workload_identity_provider`, limited to this
+> repository's `main`) would replace; and the deploy passes `DATABASE_URL`,
+> `AUTH_SECRET`, `CRON_SECRET` and the API keys as plain `--set-env-vars`, which shows
+> them to anyone with `run.services.get` on the project. `--set-secrets` from Secret
+> Manager (with the runtime service account given `secretAccessor`) would keep them out
+> of the revision's configuration.
 
 ## Mobile release
 

@@ -124,30 +124,55 @@ export async function issueMobileTokenPair(userId: string): Promise<{
 }
 
 /**
+ * How long after a refresh token is rotated a second use of it is treated as
+ * the app retrying (its first answer lost on a bad connection) rather than as
+ * a stolen copy. Either way the old token gets nothing back.
+ */
+export const REFRESH_REUSE_GRACE_MS = 60 * 1000
+
+/**
  * Validates a refresh token, revokes it, and issues a new pair (rotation).
  * Returns null if missing, expired, or already revoked.
+ *
+ * A token that was rotated more than `REFRESH_REUSE_GRACE_MS` ago and comes
+ * back has been copied: either the thief or the real app now holds a token
+ * descended from it, and the server can't tell which. So every refresh token
+ * the user has is revoked and every device signs in again (RFC 9700 §4.14.2).
+ * Two refreshes racing on one token issue one new pair; the loser gets null.
  */
 export async function rotateMobileRefreshToken(
   rawRefreshToken: string,
 ): Promise<{ accessToken: string; refreshToken: string; userId: string } | null> {
   const tokenHash = hashRefreshToken(rawRefreshToken)
   const existing = await prisma.mobileRefreshToken.findUnique({ where: { tokenHash } })
-  if (!existing || existing.revokedAt || existing.expiresAt <= new Date()) return null
+  if (!existing) return null
+  if (existing.revokedAt) {
+    if (Date.now() - existing.revokedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+      await revokeAllMobileRefreshTokens(existing.userId)
+    }
+    return null
+  }
+  if (existing.expiresAt <= new Date()) return null
 
   const newRaw = randomBytes(32).toString("base64url")
-  await prisma.$transaction([
-    prisma.mobileRefreshToken.update({
-      where: { id: existing.id },
+  const rotated = await prisma.$transaction(async (tx) => {
+    // Claim the old token only if nobody else has: the condition makes two
+    // concurrent refreshes with the same token mint one pair, not two.
+    const claimed = await tx.mobileRefreshToken.updateMany({
+      where: { id: existing.id, revokedAt: null },
       data: { revokedAt: new Date() },
-    }),
-    prisma.mobileRefreshToken.create({
+    })
+    if (claimed.count !== 1) return false
+    await tx.mobileRefreshToken.create({
       data: {
         userId: existing.userId,
         tokenHash: hashRefreshToken(newRaw),
         expiresAt: new Date(Date.now() + MOBILE_REFRESH_TTL_MS),
       },
-    }),
-  ])
+    })
+    return true
+  })
+  if (!rotated) return null
 
   await touchLastSeen(existing.userId)
 

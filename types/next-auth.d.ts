@@ -30,5 +30,7 @@ declare module "next-auth/jwt" {
     /** Absent on sessions minted before email verification existed. */
     hasVerifiedEmail?: boolean
     pwd?: string
+    /** When `pwd` was last compared with the database (ms since epoch). */
+    pwdCheckedAt?: number
   }
 }
