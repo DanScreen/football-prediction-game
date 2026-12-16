@@ -12,9 +12,9 @@ export async function requireSiteAdmin() {
   if (!session?.user?.id) throw new Error("Unauthorised")
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { isSiteAdmin: true },
+    select: { isSiteAdmin: true, emailVerifiedAt: true },
   })
-  if (!user?.isSiteAdmin) throw new Error("Unauthorised")
+  if (!user?.isSiteAdmin || !user.emailVerifiedAt) throw new Error("Unauthorised")
   return { userId: session.user.id }
 }
 

@@ -6,6 +6,27 @@ initial build; later work is listed individually.
 
 ---
 
+## 2026-12-16 — Security hardening
+
+- **Next.js 16.4.2 to 16.5.2** (with `eslint-config-next`), plus the lockfile audit fixes; `effect` (under `@prisma/config`) pinned to 3.22.6 by an npm `overrides` entry for a ReDoS advisory.
+- **Host needs a verified email.** `SITE_ADMIN_EMAILS` only grants the host role to an
+  address that has been verified, and `requireSiteAdmin()` and `/host` refuse an
+  unverified user even if the flag is set. Stops someone registering an admin address first.
+- **Password change ends unverified sessions.** Each session carries a fingerprint of the
+  password hash it was minted under (`lib/passwordFingerprint.ts`). While a session's email
+  is unverified, the jwt callback re-reads the user and ends the session if the user is gone
+  or the fingerprint differs. This closes account pre-hijacking: an attacker who registered
+  the victim's email could keep a session that became "verified" when the victim reset their
+  password. A reset also deletes every mobile refresh token for that user.
+- **Invite codes use a CSPRNG** (`randomInt`), not `Math.random()`.
+- **Throttling** (`lib/rateLimit.ts`, in memory): failed-code guessing on league join is
+  limited to 20 per user per hour (web and mobile, 429 on mobile); sign-in to 10 per email
+  per 15 minutes (web and mobile).
+- **`allowedOrigins`** names the exact Cloud Run host instead of `*.run.app`.
+- **Security headers** on every response: `X-Frame-Options: DENY`, `nosniff`, referrer
+  policy, HSTS, permissions policy. No CSP yet.
+- **Cron secret compared in constant time** (`/api/cron/resolve`).
+
 ## 2026-11-23 — Host analytics
 
 Site hosts get **`/host/analytics`**: headline engagement, daily active players

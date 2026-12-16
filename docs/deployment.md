@@ -87,7 +87,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
 | `CRON_SECRET` | Shared secret for `/api/cron/*` (also the `cron_secret` Terraform var) |
 | `RESEND_API_KEY` | Resend key. Optional for reminders (skipped without it); **required** for password-reset emails |
 | `EMAIL_FROM` | Sender, e.g. `Scorers <predictions@scorersonline.uk>` — same requirement as `RESEND_API_KEY` |
-| `SITE_ADMIN_EMAILS` | Comma-separated emails granted the host role on login |
+| `SITE_ADMIN_EMAILS` | Comma-separated emails granted the host role on login (only once the email is verified) |
 | `EXPO_TOKEN` | Expo robot/personal access token for `mobile-release.yml` (expo.dev → account settings → Access tokens). The Apple distribution cert and App Store Connect API key live on EAS, so no Apple secrets are needed in GitHub |
 
 `RESEND_API_URL` also exists, but **leave it unset in production**. It overrides the
@@ -106,7 +106,7 @@ that proxies to the Cloud Run URL — europe-west2 has no native Cloud Run domai
 The Worker is deployed through the Cloudflare dashboard with `scorersonline.uk` as its
 custom domain; the copy in `cloudflare/` is the source of truth. `AUTH_URL` is pinned to
 the domain via `APP_URL` in `deploy.yml`, and `next.config.ts` allowlists the domain for
-Server Actions (Cloud Run still sees a `*.run.app` Host header behind the proxy). The
+Server Actions, via the exact Cloud Run host `football-prediction-app-lze2bvdarq-nw.a.run.app` (no `*.run.app` wildcard; the Worker sends `X-Forwarded-Host` and the browser Origin is the public domain). If the Cloud Run URL changes, update `next.config.ts` and `cloudflare/worker.js` together. The
 domain is verified in Resend for outbound email.
 
 ### Inbound email

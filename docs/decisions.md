@@ -5,6 +5,15 @@ don't rewrite history — if a decision is later reversed, add a new entry that 
 
 ---
 
+## 2026-12-16 — Rate limiting is in memory, per instance
+
+Login and invite-code join throttles (`lib/rateLimit.ts`) are a fixed-window `Map` in
+the server process. Each Cloud Run instance counts separately and counters reset on
+deploy or scale-to-zero, so the effective limit is looser than stated. That is good
+enough to stop casual guessing of 6-character codes and passwords until there is shared
+storage (Redis or a DB table), which is the point to move it. Expired entries are pruned
+when the map passes 10,000 keys.
+
 ## 2026-11-23 — Host analytics: a daily activity rollup, computed in memory
 
 The 2026-09 metrics decision ruled out an event log "unless we need funnels existing

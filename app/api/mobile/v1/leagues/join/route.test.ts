@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { POST as join } from "./route"
 import { prisma } from "@/lib/prisma"
 import { authenticateMobileAccess } from "@/lib/mobileAuth"
+import { resetRateLimits } from "@/lib/rateLimit"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -28,6 +29,7 @@ function post(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetRateLimits()
   authMock.mockResolvedValue({
     id: "u1",
     email: "a@b.c",
@@ -74,5 +76,16 @@ describe("POST /api/mobile/v1/leagues/join", () => {
     expect(membershipCreate).toHaveBeenCalledWith({
       data: { userId: "u1", leagueId: "l1", role: "MEMBER" },
     })
+  })
+})
+
+describe("join rate limit", () => {
+  it("answers 429 after 20 attempts in an hour, before any lookup", async () => {
+    leagueFindUnique.mockResolvedValue(null)
+    for (let i = 0; i < 20; i++) expect((await join(post({ inviteCode: "ABC234" }))).status).toBe(404)
+    leagueFindUnique.mockClear()
+    const res = await join(post({ inviteCode: "ABC234" }))
+    expect(res.status).toBe(429)
+    expect(leagueFindUnique).not.toHaveBeenCalled()
   })
 })

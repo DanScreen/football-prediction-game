@@ -76,8 +76,9 @@ still written by the explicit "Manage" action on `/leagues`.
 | Site host | `User.isSiteAdmin` | Own competitions/fixtures/results at `/host` |
 
 Site hosts are bootstrapped from the `SITE_ADMIN_EMAILS` env var (comma-separated,
-case-insensitive), synced to the DB on login. `requireSiteAdmin()` re-checks the DB
-per request so access can be revoked immediately.
+case-insensitive), synced to the DB on login, and only for an address whose email is
+verified. `requireSiteAdmin()` re-checks the DB per request (flag and verified email) so
+access can be revoked immediately.
 
 ## Leagues (`/leagues`)
 

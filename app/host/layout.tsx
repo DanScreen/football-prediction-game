@@ -9,9 +9,9 @@ export default async function HostLayout({ children }: { children: React.ReactNo
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { isSiteAdmin: true },
+    select: { isSiteAdmin: true, emailVerifiedAt: true },
   })
-  if (!user?.isSiteAdmin) redirect("/")
+  if (!user?.isSiteAdmin || !user.emailVerifiedAt) redirect("/")
 
   return (
     <div>

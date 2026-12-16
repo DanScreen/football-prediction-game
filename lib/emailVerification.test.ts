@@ -6,6 +6,7 @@ import {
   verifyEmailToken,
   changeUnverifiedEmail,
   isEmailVerified,
+  loadVerificationState,
   RESEND_COOLDOWN_MS,
 } from "./emailVerification"
 import { prisma } from "@/lib/prisma"
@@ -280,5 +281,18 @@ describe("isEmailVerified", () => {
     expect(await isEmailVerified("u1")).toBe(false)
     userFindUnique.mockResolvedValue(null)
     expect(await isEmailVerified("gone")).toBe(false)
+  })
+})
+
+describe("loadVerificationState", () => {
+  it("returns the verified flag and a password fingerprint", async () => {
+    userFindUnique.mockResolvedValue({ emailVerifiedAt: new Date(), passwordHash: "h" } as never)
+    const state = await loadVerificationState("u1")
+    expect(state.verified).toBe(true)
+    expect(state.pwd).toMatch(/^[0-9a-f]{16}$/)
+  })
+  it("returns pwd null when the user is gone", async () => {
+    userFindUnique.mockResolvedValue(null)
+    expect(await loadVerificationState("gone")).toEqual({ verified: false, pwd: null })
   })
 })

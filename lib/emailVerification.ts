@@ -1,5 +1,6 @@
 import crypto from "node:crypto"
 import { prisma } from "@/lib/prisma"
+import { passwordFingerprint } from "@/lib/passwordFingerprint"
 import { sendEmail } from "@/lib/email"
 import { verificationEmail } from "@/lib/emailTemplates"
 import { INVALID_EMAIL_MESSAGE, isValidEmail, normaliseEmail } from "@/lib/emailAddress"
@@ -176,6 +177,22 @@ export async function changeUnverifiedEmail(
     }
   }
   return { email }
+}
+
+/**
+ * Fresh DB read for session refresh: whether the user has verified, plus the
+ * fingerprint of their current password hash. `pwd` is null when the user no
+ * longer exists.
+ */
+export async function loadVerificationState(
+  userId: string,
+): Promise<{ verified: boolean; pwd: string | null }> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { emailVerifiedAt: true, passwordHash: true },
+  })
+  if (!user) return { verified: false, pwd: null }
+  return { verified: !!user.emailVerifiedAt, pwd: passwordFingerprint(user.passwordHash) }
 }
 
 /** Fresh DB read of whether a user has verified — for session refresh and gating. */

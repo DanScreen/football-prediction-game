@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { ACTIVE_LEAGUE_COOKIE } from "@/lib/activeLeague"
+import { isRateLimited } from "@/lib/rateLimit"
 import { generateInviteCode, normaliseInviteCode } from "@/lib/inviteCode"
 
 async function requireUser() {
@@ -68,6 +69,9 @@ export async function joinLeague(
 
   const code = normaliseInviteCode(formData.get("code") as string | null)
   if (!code) return { error: "Please enter an invite code." }
+  if (isRateLimited(`join:${userId}`, 20, 60 * 60 * 1000)) {
+    return { error: "Too many attempts. Try again later." }
+  }
 
   const league = await prisma.league.findUnique({
     where: { inviteCode: code },

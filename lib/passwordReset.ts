@@ -94,6 +94,8 @@ export async function resetPassword(
       where: { id: record.userId, emailVerifiedAt: null },
       data: { emailVerifiedAt: new Date() },
     }),
+    // A new password ends every app session started under the old one.
+    prisma.mobileRefreshToken.deleteMany({ where: { userId: record.userId } }),
     // Invalidate every outstanding token for this user, not just the one used
     prisma.passwordResetToken.updateMany({
       where: { userId: record.userId, usedAt: null },
