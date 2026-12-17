@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { authenticateMobileAccess } from "@/lib/mobileAuth"
 import { emailUnverifiedError, jsonError, readJsonBody } from "@/lib/mobileHttp"
+import { isRateLimited } from "@/lib/rateLimit"
 import { normaliseInviteCode } from "@/lib/inviteCode"
 
 export async function POST(request: Request) {
@@ -15,6 +16,9 @@ export async function POST(request: Request) {
     typeof parsed.body.inviteCode === "string" ? parsed.body.inviteCode : null,
   )
   if (!code) return jsonError("Please enter an invite code.", 400)
+  if (isRateLimited(`join:${user.id}`, 20, 60 * 60 * 1000)) {
+    return jsonError("Too many attempts. Try again later.", 429)
+  }
 
   const league = await prisma.league.findUnique({
     where: { inviteCode: code },

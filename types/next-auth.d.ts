@@ -17,6 +17,8 @@ declare module "next-auth" {
     isSiteAdmin: boolean
     /** Absent on sessions minted before email verification existed. */
     hasVerifiedEmail?: boolean
+    /** Fingerprint of the password hash the session was minted under. */
+    pwd?: string
   }
 }
 
@@ -27,5 +29,8 @@ declare module "next-auth/jwt" {
     isSiteAdmin: boolean
     /** Absent on sessions minted before email verification existed. */
     hasVerifiedEmail?: boolean
+    pwd?: string
+    /** When `pwd` was last compared with the database (ms since epoch). */
+    pwdCheckedAt?: number
   }
 }

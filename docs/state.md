@@ -3,7 +3,7 @@
 > Snapshot of what exists and what's live. **Keep this current** — it's the first
 > thing an agent reads to know where the project actually stands.
 
-**Last updated:** 2026-11-23
+**Last updated:** 2026-12-16
 
 ## Status: live in production
 
@@ -110,7 +110,7 @@ Everything through **phase 23** (see [changelog.md](changelog.md) for the phase 
 
 ## Test & build health
 
-- **443 unit tests** (vitest, prisma/fetch mocked) — all passing.
+- **471 unit tests** (vitest, prisma/fetch mocked) — all passing.
 - **37 end-to-end tests** (Playwright, real browser + Postgres; `npm run e2e`) — all
   passing, and stable across repeated runs. They cover the golden path (invite, sign
   up, verify, predict with a banker, kickoff lock, host confirms, leaderboard), public
@@ -123,6 +123,15 @@ Everything through **phase 23** (see [changelog.md](changelog.md) for the phase 
   suite runs on pull requests only.
 
 ## Known rough edges
+
+- **Deploy credentials (2026-12-16).** CI still deploys with a long-lived service
+  account key (`GCP_SA_KEY`), and runtime secrets are plain Cloud Run env vars rather than
+  Secret Manager references. Both are owner changes in GCP; see
+  [deployment.md](deployment.md#deploy-pipeline). The 2026-12-16 security pass is in the
+  [changelog](changelog.md).
+- **Mobile access tokens outlive a password reset by up to 30 minutes.** The refresh
+  tokens are deleted at once, so the app is signed out at its next refresh; web sessions
+  end within 5 minutes.
 
 - **App Store privacy answers are one item behind (2026-11-23).** The server now
   records which days each user uses the app (`UserActivityDay`, for host analytics),

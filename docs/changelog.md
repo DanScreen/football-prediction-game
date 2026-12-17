@@ -6,6 +6,40 @@ initial build; later work is listed individually.
 
 ---
 
+## 2026-12-16 — Security hardening
+
+- **Next.js 16.4.2 to 16.5.2** (with `eslint-config-next`), plus the lockfile audit fixes; `effect` (under `@prisma/config`) pinned to 3.22.6 by an npm `overrides` entry for a ReDoS advisory.
+- **Host needs a verified email.** `SITE_ADMIN_EMAILS` only grants the host role to an
+  address that has been verified, and `requireSiteAdmin()` and `/host` refuse an
+  unverified user even if the flag is set. Stops someone registering an admin address first.
+- **Password change ends unverified sessions.** Each session carries a fingerprint of the
+  password hash it was minted under (`lib/passwordFingerprint.ts`). While a session's email
+  is unverified, the jwt callback re-reads the user and ends the session if the user is gone
+  or the fingerprint differs. This closes account pre-hijacking: an attacker who registered
+  the victim's email could keep a session that became "verified" when the victim reset their
+  password. A reset also deletes every mobile refresh token for that user.
+- **Invite codes use a CSPRNG** (`randomInt`), not `Math.random()`.
+- **Throttling** (`lib/rateLimit.ts`, in memory): failed-code guessing on league join is
+  limited to 20 per user per hour (web and mobile, 429 on mobile); sign-in to 10 per email
+  per 15 minutes (web and mobile).
+- **`allowedOrigins`** names the exact Cloud Run host instead of `*.run.app`.
+- **Security headers** on every response: `X-Frame-Options: DENY`, `nosniff`, referrer
+  policy, HSTS, permissions policy. No CSP yet.
+- **Cron secret compared in constant time** (`/api/cron/resolve`).
+- **Password reset ends verified sessions too.** A verified session re-checks its password
+  fingerprint at most every 5 minutes (`pwdCheckedAt`, `SESSION_RECHECK_MS` in
+  `auth.config.ts`), so a reset signs out every web session within 5 minutes, not only
+  unverified ones.
+- **Mobile refresh-token reuse detection.** Rotation claims the old token atomically
+  (`updateMany` where `revokedAt` is null, inside a transaction), so two concurrent refreshes
+  can't both mint a pair. Presenting a token revoked more than 60 seconds ago
+  (`REFRESH_REUSE_GRACE_MS`) revokes every refresh token for that user; a quick retry
+  inside the window just fails.
+- **Request result is throttled.** Five lookups per member per 10 minutes, and at most four
+  football-data.org passes a minute site-wide (its free tier allows 10 calls a minute);
+  past that the button reports the fixture's current state without calling the API.
+- **GitHub Actions pinned to commit SHAs**, and every workflow's token made read-only.
+
 ## 2026-11-23 — Host analytics
 
 Site hosts get **`/host/analytics`**: headline engagement, daily active players

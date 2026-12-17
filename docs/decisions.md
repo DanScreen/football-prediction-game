@@ -5,6 +5,32 @@ don't rewrite history — if a decision is later reversed, add a new entry that 
 
 ---
 
+## 2026-12-16 — Verified sessions re-check their password every 5 minutes
+
+Web sessions are JWTs, so there is nothing server-side to delete on a password reset.
+Each token carries a fingerprint of the password hash; unverified sessions re-check it on
+every request, and verified ones at most every 5 minutes (`SESSION_RECHECK_MS`). That
+bounds how long a stolen session outlives a reset for one indexed read per user per five
+minutes, instead of a read on every request. Mobile access tokens still live their 30
+minutes after a reset; their refresh tokens are deleted, so the session ends at the next
+refresh.
+
+## 2026-12-16 — Refresh-token reuse revokes the family, after a grace window
+
+Following RFC 9700 §4.14.2, presenting a refresh token that was already rotated means
+either the client or a thief holds a copy, so every refresh token for that user is revoked.
+A 60-second grace window (`REFRESH_REUSE_GRACE_MS`) stops a flaky network retry from
+logging the real user out of every device; inside it the reuse simply fails.
+
+## 2026-12-16 — Rate limiting is in memory, per instance
+
+Login and invite-code join throttles (`lib/rateLimit.ts`) are a fixed-window `Map` in
+the server process. Each Cloud Run instance counts separately and counters reset on
+deploy or scale-to-zero, so the effective limit is looser than stated. That is good
+enough to stop casual guessing of 6-character codes and passwords until there is shared
+storage (Redis or a DB table), which is the point to move it. Expired entries are pruned
+when the map passes 10,000 keys.
+
 ## 2026-11-23 — Host analytics: a daily activity rollup, computed in memory
 
 The 2026-09 metrics decision ruled out an event log "unless we need funnels existing

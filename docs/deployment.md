@@ -87,7 +87,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
 | `CRON_SECRET` | Shared secret for `/api/cron/*` (also the `cron_secret` Terraform var) |
 | `RESEND_API_KEY` | Resend key. Optional for reminders (skipped without it); **required** for password-reset emails |
 | `EMAIL_FROM` | Sender, e.g. `Scorers <predictions@scorersonline.uk>` — same requirement as `RESEND_API_KEY` |
-| `SITE_ADMIN_EMAILS` | Comma-separated emails granted the host role on login |
+| `SITE_ADMIN_EMAILS` | Comma-separated emails granted the host role on login (only once the email is verified) |
 | `EXPO_TOKEN` | Expo robot/personal access token for `mobile-release.yml` (expo.dev → account settings → Access tokens). The Apple distribution cert and App Store Connect API key live on EAS, so no Apple secrets are needed in GitHub |
 
 `RESEND_API_URL` also exists, but **leave it unset in production**. It overrides the
@@ -106,7 +106,7 @@ that proxies to the Cloud Run URL — europe-west2 has no native Cloud Run domai
 The Worker is deployed through the Cloudflare dashboard with `scorersonline.uk` as its
 custom domain; the copy in `cloudflare/` is the source of truth. `AUTH_URL` is pinned to
 the domain via `APP_URL` in `deploy.yml`, and `next.config.ts` allowlists the domain for
-Server Actions (Cloud Run still sees a `*.run.app` Host header behind the proxy). The
+Server Actions, via the exact Cloud Run host `football-prediction-app-lze2bvdarq-nw.a.run.app` (no `*.run.app` wildcard; the Worker sends `X-Forwarded-Host` and the browser Origin is the public domain). If the Cloud Run URL changes, update `next.config.ts` and `cloudflare/worker.js` together. The
 domain is verified in Resend for outbound email.
 
 ### Inbound email
@@ -174,9 +174,23 @@ pennies per month if per-condition charging begins.
 > hand-edited migration, verify it against a throwaway Postgres first
 > ([development.md](development.md#migrations)) and flag it before pushing.
 
-Runner Node is **22** (matching the `Dockerfile`); the actions are pinned to their
-current majors (`checkout@v7`, `setup-node@v7`, `google-github-actions/auth@v3`,
-`setup-gcloud@v3`), which run on Node 24.
+Runner Node is **22** (matching the `Dockerfile`); the actions are pinned to the commit
+of their current major (`checkout` v7, `setup-node` v7, `upload-artifact` v7,
+`google-github-actions/auth` v3, `setup-gcloud` v3, which run on Node 24), with the tag
+in a comment, so a moved or hijacked tag can't change what runs with the deploy key.
+Bump them by resolving the new tag (`git ls-remote --tags https://github.com/<action>`)
+and replacing the SHA. Every workflow's `GITHUB_TOKEN` is read-only
+(`permissions: contents: read`).
+
+> **Hardening still to do (owner, in GCP).** Two things here are weaker than they
+> should be and need console or Terraform access, so they are not done in code:
+> `GCP_SA_KEY` is a long-lived JSON key, which Workload Identity Federation
+> (`google-github-actions/auth` with `workload_identity_provider`, limited to this
+> repository's `main`) would replace; and the deploy passes `DATABASE_URL`,
+> `AUTH_SECRET`, `CRON_SECRET` and the API keys as plain `--set-env-vars`, which shows
+> them to anyone with `run.services.get` on the project. `--set-secrets` from Secret
+> Manager (with the runtime service account given `secretAccessor`) would keep them out
+> of the revision's configuration.
 
 ## Mobile release
 

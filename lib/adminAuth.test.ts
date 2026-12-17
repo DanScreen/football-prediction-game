@@ -39,13 +39,19 @@ describe("requireSiteAdmin", () => {
     await expect(requireSiteAdmin()).rejects.toThrow("Unauthorised")
     expect(userFindUnique).toHaveBeenCalledWith({
       where: { id: "u1" },
-      select: { isSiteAdmin: true },
+      select: { isSiteAdmin: true, emailVerifiedAt: true },
     })
+  })
+
+  it("refuses a site admin whose email is unverified", async () => {
+    authMock.mockResolvedValue({ user: { id: "u1" } } as never)
+    userFindUnique.mockResolvedValue({ isSiteAdmin: true, emailVerifiedAt: null } as never)
+    await expect(requireSiteAdmin()).rejects.toThrow("Unauthorised")
   })
 
   it("returns the userId for a site admin", async () => {
     authMock.mockResolvedValue({ user: { id: "u1" } } as never)
-    userFindUnique.mockResolvedValue({ isSiteAdmin: true } as never)
+    userFindUnique.mockResolvedValue({ isSiteAdmin: true, emailVerifiedAt: new Date() } as never)
     await expect(requireSiteAdmin()).resolves.toEqual({ userId: "u1" })
   })
 })

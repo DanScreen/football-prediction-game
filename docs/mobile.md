@@ -80,7 +80,11 @@ native clients. Bots use a long-lived **API key**. Mobile needs a third lane:
   `NEXTAUTH_SECRET`). `Authorization: Bearer <accessToken>`. Claims: `sub` (user id),
   `typ: "access"`, `iat`, `exp`. Implemented in `lib/mobileAuth.ts`.
 - **Refresh token** — opaque random string, **30 days**, stored as SHA-256 hash in
-  `MobileRefreshToken`. Rotated on every `POST /auth/refresh`; revoked on logout.
+  `MobileRefreshToken`. Rotated on every `POST /auth/refresh`; revoked on logout. The old
+  token is claimed atomically, so two concurrent refreshes can't both succeed. Reusing a
+  token that was rotated more than 60 seconds earlier (`REFRESH_REUSE_GRACE_MS`) is treated
+  as theft and revokes **all** of the user's refresh tokens; a retry inside that window just
+  gets a 401. A password reset also deletes every refresh token.
 - **Logout** — body `refreshToken` revokes that session; access token alone revokes
   **all** of the user's refresh tokens.
 

@@ -76,8 +76,9 @@ still written by the explicit "Manage" action on `/leagues`.
 | Site host | `User.isSiteAdmin` | Own competitions/fixtures/results at `/host` |
 
 Site hosts are bootstrapped from the `SITE_ADMIN_EMAILS` env var (comma-separated,
-case-insensitive), synced to the DB on login. `requireSiteAdmin()` re-checks the DB
-per request so access can be revoked immediately.
+case-insensitive), synced to the DB on login, and only for an address whose email is
+verified. `requireSiteAdmin()` re-checks the DB per request (flag and verified email) so
+access can be revoked immediately.
 
 ## Leagues (`/leagues`)
 
@@ -437,8 +438,10 @@ Results are applied automatically once football-data.org has them:
    updates streak bonuses for the round). API lookup on the enter-result page also
    confirms immediately.
 5. **Fallbacks** — members can **Request result** from Predictions once the fixture is
-   due; hosts have a **Check for Updates** button (runs the sweep on demand); manual
-   entry always works when the API has nothing yet.
+   due (limited to five requests per member per 10 minutes, and at most four API passes a
+   minute across the site, after which it reports the fixture's current state); hosts have
+   a **Check for Updates** button (runs the sweep on demand); manual entry always works when
+   the API has nothing yet.
 
 Fixtures still in **Kicked Off** with no result yet show everyone's picks but no
 scoreline — there is no provisional/pre-confirm state any more.

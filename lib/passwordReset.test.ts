@@ -17,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({
       create: vi.fn(),
       updateMany: vi.fn(),
     },
+    mobileRefreshToken: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }))
@@ -184,6 +185,19 @@ describe("resetPassword", () => {
       where: { userId: "u1", usedAt: null },
       data: { usedAt: expect.any(Date) },
     })
+  })
+
+  it("deletes every mobile refresh token for the user", async () => {
+    tokenFindUnique.mockResolvedValue({
+      id: "t1",
+      userId: "u1",
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 1000),
+    } as never)
+
+    await resetPassword("good-token", "newpassword1")
+
+    expect(prisma.mobileRefreshToken.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } })
   })
 
   it("marks an unverified email as verified, since the link proved the mailbox", async () => {

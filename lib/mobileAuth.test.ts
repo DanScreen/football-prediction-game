@@ -7,6 +7,7 @@ import {
   rotateMobileRefreshToken,
   revokeMobileRefreshToken,
   MOBILE_ACCESS_TTL_SECONDS,
+  REFRESH_REUSE_GRACE_MS,
 } from "./mobileAuth"
 import { prisma } from "@/lib/prisma"
 
@@ -34,16 +35,16 @@ vi.mock("@/lib/activity", () => ({
 const userFindUnique = vi.mocked(prisma.user.findUnique)
 const refreshCreate = vi.mocked(prisma.mobileRefreshToken.create)
 const refreshFindUnique = vi.mocked(prisma.mobileRefreshToken.findUnique)
-const refreshUpdate = vi.mocked(prisma.mobileRefreshToken.update)
 const refreshUpdateMany = vi.mocked(prisma.mobileRefreshToken.updateMany)
 const transaction = vi.mocked(prisma.$transaction)
 
 beforeEach(() => {
   vi.clearAllMocks()
   process.env.AUTH_SECRET = "test-secret-for-mobile-jwt"
-  transaction.mockImplementation((async (ops: Promise<unknown>[]) => {
-    // Execute the array of promises prisma.$transaction receives in production.
-    return Promise.all(ops)
+  transaction.mockImplementation((async (ops: Promise<unknown>[] | ((tx: typeof prisma) => unknown)) => {
+    // An interactive transaction runs against the same mocked client; an array
+    // one awaits the promises it was given, as in production.
+    return typeof ops === "function" ? ops(prisma) : Promise.all(ops)
   }) as never)
 })
 
@@ -171,10 +172,14 @@ describe("refresh token rotation", () => {
       revokedAt: null,
       expiresAt: new Date(Date.now() + 60_000),
     } as never)
-    refreshUpdate.mockResolvedValue({} as never)
+    refreshUpdateMany.mockResolvedValue({ count: 1 } as never)
     refreshCreate.mockResolvedValue({} as never)
 
     const result = await rotateMobileRefreshToken("raw-token-value")
+    expect(refreshUpdateMany).toHaveBeenCalledWith({
+      where: { id: "r1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    })
     expect(result).not.toBeNull()
     expect(result!.userId).toBe("u1")
     expect(result!.accessToken).toBeTruthy()
@@ -191,6 +196,45 @@ describe("refresh token rotation", () => {
       expiresAt: new Date(Date.now() - 1000),
     } as never)
     expect(await rotateMobileRefreshToken("old")).toBeNull()
+  })
+
+  it("mints nothing when a concurrent refresh claimed the token first", async () => {
+    refreshFindUnique.mockResolvedValue({
+      id: "r1",
+      userId: "u1",
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+    } as never)
+    refreshUpdateMany.mockResolvedValue({ count: 0 } as never)
+    expect(await rotateMobileRefreshToken("raw")).toBeNull()
+    expect(refreshCreate).not.toHaveBeenCalled()
+  })
+
+  it("treats a quick second use as a retry: null, nothing else revoked", async () => {
+    refreshFindUnique.mockResolvedValue({
+      id: "r1",
+      userId: "u1",
+      revokedAt: new Date(Date.now() - 5_000),
+      expiresAt: new Date(Date.now() + 60_000),
+    } as never)
+    expect(await rotateMobileRefreshToken("raw")).toBeNull()
+    expect(refreshUpdateMany).not.toHaveBeenCalled()
+  })
+
+  it("revokes every token the user has when a rotated token comes back later", async () => {
+    refreshFindUnique.mockResolvedValue({
+      id: "r1",
+      userId: "u1",
+      revokedAt: new Date(Date.now() - REFRESH_REUSE_GRACE_MS - 1000),
+      expiresAt: new Date(Date.now() + 60_000),
+    } as never)
+    refreshUpdateMany.mockResolvedValue({ count: 2 } as never)
+    expect(await rotateMobileRefreshToken("raw")).toBeNull()
+    expect(refreshUpdateMany).toHaveBeenCalledWith({
+      where: { userId: "u1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    })
+    expect(refreshCreate).not.toHaveBeenCalled()
   })
 
   it("revokes by raw token", async () => {

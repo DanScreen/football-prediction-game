@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import { generateInviteCode, normaliseInviteCode, inviteUrl } from "./inviteCode"
 
 describe("generateInviteCode", () => {
@@ -10,6 +10,13 @@ describe("generateInviteCode", () => {
     for (let i = 0; i < 200; i++) {
       expect(generateInviteCode()).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/)
     }
+  })
+
+  it("draws from a CSPRNG, not Math.random", () => {
+    const spy = vi.spyOn(Math, "random")
+    generateInviteCode()
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
   })
 
   it("produces varied codes", () => {

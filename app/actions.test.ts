@@ -3,6 +3,7 @@ import { requestResult } from "./actions"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { confirmResultsFromApi, RESULT_DELAY_MS } from "@/lib/resolution"
+import { resetRateLimits } from "@/lib/rateLimit"
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
@@ -37,6 +38,7 @@ function fixture(overrides: Partial<Record<string, unknown>> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetRateLimits()
   authMock.mockResolvedValue({ user: { id: "u1" } } as never)
   membershipFindFirst.mockResolvedValue({ id: "m1" } as never)
   confirmFromApiMock.mockResolvedValue({ confirmed: 0, corrected: 0, errors: [] })
@@ -95,5 +97,24 @@ describe("requestResult", () => {
     fixtureFindUnique.mockResolvedValue(fixture() as never)
     confirmFromApiMock.mockResolvedValue({ confirmed: 0, corrected: 0, errors: ["API error 429"] })
     expect(await requestResult("fx1")).toEqual({ error: "API error 429" })
+  })
+
+  it("limits one member to five lookups in ten minutes", async () => {
+    fixtureFindUnique.mockResolvedValue(fixture() as never)
+    for (let i = 0; i < 5; i++) expect(await requestResult("fx1")).toEqual({ pending: true })
+    const result = await requestResult("fx1")
+    expect(result.error).toMatch(/few minutes/)
+  })
+
+  it("past the site-wide budget, reports the last pass without calling the API", async () => {
+    fixtureFindUnique.mockResolvedValue(fixture() as never)
+    for (let i = 0; i < 4; i++) {
+      authMock.mockResolvedValue({ user: { id: `member${i}` } } as never)
+      await requestResult("fx1")
+    }
+    expect(confirmFromApiMock).toHaveBeenCalledTimes(4)
+    authMock.mockResolvedValue({ user: { id: "member9" } } as never)
+    expect(await requestResult("fx1")).toEqual({ pending: true })
+    expect(confirmFromApiMock).toHaveBeenCalledTimes(4)
   })
 })
