@@ -426,6 +426,13 @@ here when the player opens it. Shipping every round's standings alongside the
 overall table would multiply that payload by the length of the season to serve
 one gameweek at a time.
 
+The app caches each round's table by name, but every cached table is tied to the
+`/leaderboards` response it was fetched alongside. A pull to refresh brings a new
+response, which makes every cached round stale, so the open gameweek is fetched
+again (the old table stays on screen until the new one arrives). Before this, a
+gameweek opened after an early kickoff kept showing only that match's points for
+as long as the tab stayed mounted, while the overall table picked up the rest.
+
 Entries are shaped exactly like the ones in `/leaderboards`, except `form` is
 always `[]` — form is a trend across rounds and means nothing inside one. Points
 come from `computeLeaderboard(leagueId, { round })`: the same calculation as the

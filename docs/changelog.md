@@ -6,6 +6,15 @@ initial build; later work is listed individually.
 
 ---
 
+## 2026-12-20 — Fix: stale gameweek table in the app
+
+- **The app's Gameweek leaderboard now refreshes.** Each round's table was cached
+  for as long as the Leaderboard tab stayed mounted, and pull to refresh only
+  reloaded the overall table. A gameweek opened after the early Saturday kickoff
+  kept showing just that match's points while the overall table counted the rest.
+  Cached round tables are now tied to the overall data they came with, so a refresh
+  refetches them. See [mobile.md](mobile.md#get-apimobilev1leaderboardsroundleagueidround).
+
 ## 2026-12-16 — Security hardening
 
 - **Next.js 16.4.2 to 16.5.2** (with `eslint-config-next`), plus the lockfile audit fixes; `effect` (under `@prisma/config`) pinned to 3.22.6 by an npm `overrides` entry for a ReDoS advisory.

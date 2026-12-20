@@ -104,7 +104,13 @@ function LeagueBoard({ block, youId }: { block: LeaderboardBlock; youId?: string
   // Index into `playedRounds`, which is newest first — so 0 is the current
   // gameweek and cycling back means walking up the array.
   const [roundIndex, setRoundIndex] = useState(0)
-  const [roundCache, setRoundCache] = useState<Record<string, LeaderboardEntry[]>>({})
+  // Each cached table remembers the `block` it was fetched alongside. A pull to
+  // refresh hands this board a new `block`, which makes every cached round
+  // stale: without that, a gameweek opened after the early kickoff kept showing
+  // only that match's points while the overall table picked up the rest.
+  const [roundCache, setRoundCache] = useState<
+    Record<string, { standings: LeaderboardEntry[]; block: LeaderboardBlock }>
+  >({})
   const [roundError, setRoundError] = useState<string | null>(null)
   const [roundLoading, setRoundLoading] = useState(false)
   // Only one row is open at a time. The viewer's own row starts open.
@@ -114,18 +120,24 @@ function LeagueBoard({ block, youId }: { block: LeaderboardBlock; youId?: string
   // falls back to the overall table instead of throwing on undefined.
   const playedRounds = block.playedRounds ?? []
   const round: string | null = playedRounds[roundIndex] ?? null
-  const cached = round ? roundCache[round] : undefined
+  const entry = round ? roundCache[round] : undefined
+  // A stale table stays on screen while its refetch runs, rather than blanking
+  // the board behind a spinner on every refresh.
+  const cached = entry?.standings
+  const fresh = entry?.block === block
 
   useEffect(() => {
-    if (mode !== "round" || !round || cached) return
+    if (mode !== "round" || !round || fresh) return
     let cancelled = false
     setRoundLoading(true)
     setRoundError(null)
     fetchRoundLeaderboard(block.leagueId, round)
       .then((res) => {
         // Cached by round name so cycling back and forth costs one request per
-        // gameweek, not one per press.
-        if (!cancelled) setRoundCache((prev) => ({ ...prev, [res.round]: res.standings }))
+        // gameweek per refresh, not one per press.
+        if (!cancelled) {
+          setRoundCache((prev) => ({ ...prev, [res.round]: { standings: res.standings, block } }))
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -138,7 +150,7 @@ function LeagueBoard({ block, youId }: { block: LeaderboardBlock; youId?: string
     return () => {
       cancelled = true
     }
-  }, [mode, round, cached, block.leagueId])
+  }, [mode, round, fresh, block])
 
   const standings = mode === "overall" ? block.standings : (cached ?? [])
   const showForm = mode === "overall" && block.formRounds.length > 0
