@@ -141,11 +141,17 @@ Cloud Monitoring emails **danieljamesscreen@gmail.com** (`alert_email` in
 | Policy | Fires when | Why |
 |--------|-----------|-----|
 | `Cloud Scheduler job failed` | `resource.type="cloud_scheduler_job" AND severity>=ERROR` | `football-prediction-resolve` runs every 10 min. If it fails silently, scores stop updating for everyone and nothing else would tell us. |
-| `Cloud Run 5xx responses` | `httpRequest.status>=500` on `football-prediction-app` | Catches user-facing regressions the scheduler alert would miss. |
+| `Cloud Run 5xx responses` | `httpRequest.status>=500` on `football-prediction-app`, except `/api/auth/error` | Catches user-facing regressions the scheduler alert would miss. |
 
 Both are rate-limited to **one email per 30 minutes** so a 10-minutely cron can't
 flood the inbox during an outage. Both carry `documentation` with the triage commands,
 which is included in the alert email.
+
+**Why `/api/auth/error` is excluded:** Auth.js always serves its "Configuration" error page
+as a 500, and a GET to the POST-only `/api/auth/signin/credentials` or
+`/api/auth/callback/credentials` redirects there, so vulnerability scanners set off the
+alert (Dec 2026). A real auth misconfiguration, such as a missing secret, still alerts,
+because `/api/auth/session` and the other auth endpoints return 500 themselves.
 
 **Why log-match conditions, not metric conditions:** log matches return no data points,
 so they avoid the per-point alerting charge, and Cloud Scheduler publishes no metrics to
