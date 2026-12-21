@@ -62,6 +62,10 @@ resource "google_monitoring_alert_policy" "scheduler_job_failed" {
   }
 }
 
+# /api/auth/error is excluded because Auth.js always serves its "Configuration"
+# error page as a 500, and any bot sending a GET to the POST-only credentials
+# endpoints gets redirected there. A real auth misconfiguration still alerts: it
+# returns 500 on /api/auth/session, /api/auth/providers and the rest directly.
 resource "google_monitoring_alert_policy" "cloud_run_server_errors" {
   project      = google_project.main.project_id
   display_name = "Cloud Run 5xx responses"
@@ -76,6 +80,7 @@ resource "google_monitoring_alert_policy" "cloud_run_server_errors" {
       resource.type="cloud_run_revision"
       AND resource.labels.service_name="football-prediction-app"
       AND httpRequest.status>=500
+      AND NOT httpRequest.requestUrl=~"^https?://[^/]+/api/auth/error(\?|$)"
       EOT
     }
   }

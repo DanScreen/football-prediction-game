@@ -6,6 +6,13 @@ initial build; later work is listed individually.
 
 ---
 
+## 2026-12-21 — 5xx alert ignores the Auth.js error page
+
+Vulnerability scanners were setting off the Cloud Run 5xx alert by sending GETs to the
+credentials endpoints, which Auth.js redirects to an error page it always serves as a 500.
+The alert now excludes `/api/auth/error`. Requires a manual `terraform apply` from
+`terraform/`. See [deployment.md](deployment.md#alerting).
+
 ## 2026-12-20 — Fix: stale gameweek table in the app
 
 - **The app's Gameweek leaderboard now refreshes.** Each round's table was cached
